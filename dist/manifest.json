@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "Квантастика — копирование темы урока в ERP",
+  "version": "1.0.0",
+  "description": "Добавляет кнопку копирования темы урока по расписанию. Позже добавлю кнопку в архив уроков. Любезно разработано: t.me/Zanoz3a",
+  "content_scripts": [{
+    "matches": ["https://erp.kvantastica.ru/admin/teacher-study*"],
+    "js": ["content.js"],
+    "css": ["content.css"],
+    "run_at": "document_idle"
+  }]
+}
