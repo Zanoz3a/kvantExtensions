@@ -1,5 +1,6 @@
 import './styles.css';
 import { getDetailLessonText, getLessonText } from './lesson';
+import type { CopyResult } from './lesson';
 
 const marker = 'data-kvant-copy';
 
@@ -21,7 +22,7 @@ function mountButtons(): void {
   mountDetailButton();
 }
 
-function createCopyButton(getText: () => string | null): HTMLElement {
+function createCopyButton(getText: () => CopyResult): HTMLElement {
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'kvant-copy-button';
@@ -36,7 +37,9 @@ function createCopyButton(getText: () => string | null): HTMLElement {
 
     button.addEventListener('click', async () => {
       const value = getText();
-      if (!value) {
+      if (value && typeof value !== 'string') {
+        notice.textContent = value.message;
+      } else if (!value) {
         notice.textContent = 'Тема не найдена';
       } else {
         try {
