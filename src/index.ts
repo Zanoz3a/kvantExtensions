@@ -1,6 +1,8 @@
 import './styles.css';
 import { getDetailLessonText, getLessonText } from './lesson';
 import type { CopyResult } from './lesson';
+import { extension, helperHash } from './bridge';
+import { readHelperLesson } from './helper';
 
 const marker = 'data-kvant-copy';
 
@@ -17,12 +19,23 @@ function mountButtons(): void {
 
     if (!materials || block.querySelector(`[${marker}]`)) return;
 
-    materials.before(createCopyButton(() => getLessonText(block)));
+    materials.before(createCopyButton(() => getScheduleText(block)));
   });
   mountDetailButton();
 }
 
-function createCopyButton(getText: () => CopyResult): HTMLElement {
+function getScheduleText(block: HTMLElement): CopyResult | Promise<CopyResult> {
+  const text = getLessonText(block);
+  if (text && !/^[—–-] \/ /.test(text)) return text;
+  const details = Array.from(block.querySelectorAll<HTMLAnchorElement>('a.btn'))
+    .find(link => link.textContent?.trim() === 'Детали урока');
+  if (!details) return { message: 'Ссылка урока не найдена' };
+  return extension.runtime.sendMessage({ type: 'kvant-request', url: details.href })
+    .then(reply => 'text' in reply ? reply.text : reply)
+    .catch(() => ({ message: 'Не удалось загрузить урок' }));
+}
+
+function createCopyButton(getText: () => CopyResult | Promise<CopyResult>): HTMLElement {
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'kvant-copy-button';
@@ -36,18 +49,28 @@ function createCopyButton(getText: () => CopyResult): HTMLElement {
     let timer: ReturnType<typeof setTimeout>;
 
     button.addEventListener('click', async () => {
-      const value = getText();
-      if (value && typeof value !== 'string') {
-        notice.textContent = value.message;
-      } else if (!value) {
-        notice.textContent = 'Тема не найдена';
-      } else {
-        try {
-          await navigator.clipboard.writeText(value);
+      const result = getText();
+      try {
+        if (result instanceof Promise) {
+          notice.textContent = 'Загрузка урока…';
+          const blob = result.then(value => {
+            if (typeof value !== 'string' || !value) {
+              throw new Error(value && typeof value !== 'string' ? value.message : 'Тема не найдена');
+            }
+            return new Blob([value], { type: 'text/plain' });
+          });
+          // Start the clipboard operation during the click, before the lesson loads.
+          await navigator.clipboard.write([new ClipboardItem({ 'text/plain': blob })]);
           notice.textContent = 'Скопировано!';
-        } catch {
-          notice.textContent = 'Не удалось скопировать';
+        } else if (typeof result === 'string' && result) {
+          await navigator.clipboard.writeText(result);
+          notice.textContent = 'Скопировано!';
+        } else {
+          notice.textContent = result && typeof result !== 'string' ? result.message : 'Тема не найдена';
         }
+      } catch {
+        const value = await result;
+        notice.textContent = value && typeof value !== 'string' ? value.message : 'Не удалось скопировать';
       }
       clearTimeout(timer);
       timer = setTimeout(() => { notice.textContent = ''; }, 2000);
@@ -81,6 +104,9 @@ function mountDetailButton(): void {
   });
 }
 
+if (location.hash === helperHash && /^\/admin\/teacher-study\/\d+\/?$/.test(location.pathname)) {
+  readHelperLesson();
+} else {
 mountButtons();
 
 let scheduled = false;
@@ -90,3 +116,4 @@ new MutationObserver(() => {
   scheduled = true;
   requestAnimationFrame(() => { scheduled = false; mountButtons(); });
 }).observe(document.body, { childList: true, subtree: true });
+}
