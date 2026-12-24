@@ -1,0 +1,24 @@
+{
+  "manifest_version": 3,
+  "name": "Квант Ассистент",
+  "version": "0.3.0",
+  "description": "Локально связывает открытый урок ERP, АльфаCRM и запись Контур.Толк.",
+  "permissions": [
+    "scripting",
+    "sidePanel"
+  ],
+  "host_permissions": [
+    "https://erp.kvantastica.ru/*",
+    "https://codeclassonline.s20.online/*",
+    "https://kvantastica.ktalk.ru/*"
+  ],
+  "action": {
+    "default_title": "Квант Ассистент"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "side_panel": {
+    "default_path": "panel.html"
+  }
+}
