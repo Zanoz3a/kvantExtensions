@@ -7,21 +7,30 @@ import { readHelperLesson } from './helper';
 const marker = 'data-kvant-copy';
 
 function mountButtons(): void {
-  if (!location.pathname.startsWith('/admin/teacher-study')) return;
+  const isLessonList = /^\/admin\/teacher-study(?:-archive)?\/?$/.test(location.pathname);
+  const isLessonDetails = /^\/admin\/teacher-study\/\d+\/?$/.test(location.pathname);
+  if (!isLessonList && !isLessonDetails) return;
+
+  if (isLessonDetails) mountDetailButton();
+  if (!isLessonList) return;
+
   document.querySelectorAll<HTMLElement>('.block.block-themed').forEach(block => {
     const title = block.querySelector('.block-title')?.textContent?.trim();
+    if (!title || !['Следующее занятие', 'Ближайшее занятие', 'Прошедшее занятие'].includes(title)) return;
+    if (block.querySelector(`[${marker}]`)) return;
 
-    if (title !== 'Следующее занятие') return;
+    const wrapper = createCopyButton(() => getScheduleText(block));
+    const actionRow = block.querySelector<HTMLElement>('.block-content .d-flex.justify-content-end');
+    if (actionRow) {
+      actionRow.prepend(wrapper);
+      return;
+    }
 
-    const materials = Array
-        .from(block.querySelectorAll<HTMLAnchorElement>('a.btn'))
-        .find(link => link.textContent?.trim() === 'Материалы урока');
-
-    if (!materials || block.querySelector(`[${marker}]`)) return;
-
-    materials.before(createCopyButton(() => getScheduleText(block)));
+    const row = document.createElement('div');
+    row.className = 'kvant-card-actions';
+    row.append(wrapper);
+    (block.querySelector('.block-content') ?? block).append(row);
   });
-  mountDetailButton();
 }
 
 function getScheduleText(block: HTMLElement): CopyResult | Promise<CopyResult> {
@@ -87,20 +96,20 @@ function mountDetailButton(): void {
   if (!/^\/admin\/teacher-study\/\d+\/?$/.test(location.pathname)) return;
 
   document.querySelectorAll<HTMLElement>('.block.block-themed').forEach(block => {
-    const header = block.querySelector(':scope > .block-header');
     const tabs = block.querySelector(':scope > .block .nav-tabs');
-
-    if (!header || !tabs || block.querySelector(`[${marker}]`)) return;
-
-    const start = Array
-        .from(tabs.querySelectorAll('button'))
-        .find(button => button.textContent?.trim() === 'Начать урок');
-
-    if (!start) return;
+    const header = block.querySelector(':scope > .block-header');
+    if (!header || block.querySelector(`[${marker}]`)) return;
 
     const wrapper = createCopyButton(() => getDetailLessonText(block));
     wrapper.classList.add('kvant-detail-copy');
-    start.before(wrapper);
+    if (tabs) {
+      tabs.append(wrapper);
+    } else {
+      const row = document.createElement('div');
+      row.className = 'kvant-card-actions';
+      row.append(wrapper);
+      (block.querySelector('.block-content') ?? block).prepend(row);
+    }
   });
 }
 
