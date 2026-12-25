@@ -34,7 +34,7 @@ extension.runtime.onMessage.addListener((message, sender, respond) => {
   extension.tabs.create({ url: url.href, active: false }).then(tab => {
     if (tab.id === undefined) { respond({ message: 'Не удалось открыть урок' }); return; }
     const id = tab.id;
-    const timer = setTimeout(() => finish(id, { message: 'Урок не загрузился. Откройте его вручную' }), 20000);
+    const timer = setTimeout(() => finish(id, { message: 'Урок не загрузился за 20 секунд. Попробуй открыть самостоятельно' }), 20000);
     pending.set(id, { respond, timer });
   }).catch(() => respond({ message: 'Не удалось открыть урок' }));
   return true;

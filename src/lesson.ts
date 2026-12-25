@@ -28,7 +28,7 @@ export function getLessonText(block: HTMLElement): string | null {
 export function getDetailLessonText(block: HTMLElement): CopyResult {
   const header = block.querySelector(':scope > .block-header');
 
-  if (!header) return null;
+  if (!header) return { message: 'Не найден заголовок урока. Попробуй обновить страницу' };
 
   const group = Array
       .from(header.querySelectorAll('.block-options > div'))
@@ -39,16 +39,17 @@ export function getDetailLessonText(block: HTMLElement): CopyResult {
       .map(element => normalize(element.textContent ?? ''))
       .find(text => /^Урок\s/.test(text));
 
-  if (!group || !title) return null;
+  if (!group) return { message: 'Не найдено поле «Группа» в карточке урока. Придется посмотреть тебе' };
+  if (!title) return { message: 'Не найдена тема урока в заголовке' };
 
   let name = group.slice('Группа:'.length).trim();
   const match = title.match(/^Урок\s*(\([^)]*\))\s*:\s*(.+)$/);
-  if (!match) return null;
+  if (!match) return { message: 'Не получилось разобрать тему или номер урока' };
   if (!name || /^[—–-]$/.test(name)) {
     const student = getStudent(block);
-    if (student.kind === 'multiple') return { message: 'Несколько учеников. Скопируйте вручную' };
-    if (student.kind === 'unavailable') return { message: 'Откройте вкладку «Прогресс урока»' };
-    if (student.kind === 'empty') return { message: 'Ученик не найден' };
+    if (student.kind === 'multiple') return { message: 'В уроке несколько учеников. Я не знаю, какого копировать' };
+    if (student.kind === 'unavailable') return { message: 'Не найдена таблица с учениками' };
+    if (student.kind === 'empty') return { message: 'Таблица с учениками внутри урока пуста' };
     if (student.kind !== 'student') return null;
     name = student.name;
   }

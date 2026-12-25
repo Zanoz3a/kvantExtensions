@@ -44,10 +44,10 @@ function getScheduleText(block: HTMLElement): CopyResult | Promise<CopyResult> {
   if (text && !/^[—–-] \/ /.test(text)) return text;
   const details = Array.from(block.querySelectorAll<HTMLAnchorElement>('a.btn'))
     .find(link => link.textContent?.trim() === 'Детали урока');
-  if (!details) return { message: 'Ссылка урока не найдена' };
+  if (!details) return { message: 'В карточке не найдена ссылка' };
   return extension.runtime.sendMessage({ type: 'kvant-request', url: details.href })
     .then(reply => 'text' in reply ? reply.text : reply)
-    .catch(() => ({ message: 'Не удалось загрузить урок' }));
+    .catch(() => ({ message: 'Не получен ответ от страницы урока' }));
 }
 
 function createCopyButton(getText: () => CopyResult | Promise<CopyResult>): HTMLElement {
@@ -62,33 +62,61 @@ function createCopyButton(getText: () => CopyResult | Promise<CopyResult>): HTML
     notice.setAttribute('role', 'status');
 
     let timer: ReturnType<typeof setTimeout>;
+    let isCopying = false;
+
+    function showNotice(message: string, state: 'success' | 'error' | 'loading', duration = 4000): void {
+      clearTimeout(timer);
+      notice.dataset.state = state;
+      notice.setAttribute('role', state === 'error' ? 'alert' : 'status');
+      notice.textContent = message;
+      if (duration > 0) timer = setTimeout(() => { notice.textContent = ''; }, duration);
+    }
 
     button.addEventListener('click', async () => {
-      const result = getText();
+      if (isCopying) return;
+      isCopying = true;
+      button.disabled = true;
+
+      let result: CopyResult | Promise<CopyResult> = null;
       try {
+        try {
+          result = getText();
+        } catch {
+          showNotice('Не удалось подготовить текст. Попробуй обновить страницу', 'error');
+          return;
+        }
         if (result instanceof Promise) {
-          notice.textContent = 'Загрузка урока…';
+          showNotice('Копируется...', 'loading', 0);
           const blob = result.then(value => {
             if (typeof value !== 'string' || !value) {
-              throw new Error(value && typeof value !== 'string' ? value.message : 'Тема не найдена');
+              throw new Error(value && typeof value !== 'string' ? value.message : 'Не удалось прочитать тему урока');
             }
             return new Blob([value], { type: 'text/plain' });
           });
-          // Start the clipboard operation during the click, before the lesson loads.
           await navigator.clipboard.write([new ClipboardItem({ 'text/plain': blob })]);
-          notice.textContent = 'Скопировано!';
+          showNotice('Тема урока скопирована.', 'success', 2500);
         } else if (typeof result === 'string' && result) {
           await navigator.clipboard.writeText(result);
-          notice.textContent = 'Скопировано!';
+          showNotice('Тема урока скопирована.', 'success', 2500);
+        } else if (result && typeof result !== 'string') {
+          showNotice(result.message, 'error');
         } else {
-          notice.textContent = result && typeof result !== 'string' ? result.message : 'Тема не найдена';
+          showNotice('Не удалось прочитать тему урока. Попробуй обновить страницу', 'error');
         }
       } catch {
-        const value = await result;
-        notice.textContent = value && typeof value !== 'string' ? value.message : 'Не удалось скопировать';
+        let value: CopyResult = null;
+        if (result) {
+          try { value = await result; } catch { value = null; }
+        }
+        if (value && typeof value !== 'string') {
+          showNotice(value.message, 'error');
+        } else {
+          showNotice('Не удалось записать текст в буфер обмена. Проверь разрешения браузера', 'error', 5500);
+        }
+      } finally {
+        isCopying = false;
+        button.disabled = false;
       }
-      clearTimeout(timer);
-      timer = setTimeout(() => { notice.textContent = ''; }, 2000);
     });
 
     const wrapper = document.createElement('span');
