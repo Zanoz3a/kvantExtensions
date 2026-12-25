@@ -15,8 +15,14 @@ function mountButtons(): void {
   if (!isLessonList) return;
 
   document.querySelectorAll<HTMLElement>('.block.block-themed').forEach(block => {
-    const title = block.querySelector('.block-title')?.textContent?.trim();
-    if (!title || !['Следующее занятие', 'Ближайшее занятие', 'Прошедшее занятие'].includes(title)) return;
+    if (block.closest('.modal, [role="dialog"], [aria-modal="true"]')) return;
+    const header = block.querySelector(':scope > .block-header');
+    const title = header?.querySelector(':scope > .block-title')?.textContent?.trim();
+    const hasLessonContent = Boolean(
+      block.querySelector(':scope > .block-content h4') &&
+      header?.querySelector(':scope > .block-options > time')
+    );
+    if (!hasLessonContent || !title || !['Следующее занятие', 'Ближайшее занятие', 'Прошедшее занятие'].includes(title)) return;
     if (block.querySelector(`[${marker}]`)) return;
 
     const wrapper = createCopyButton(() => getScheduleText(block));
@@ -96,9 +102,14 @@ function mountDetailButton(): void {
   if (!/^\/admin\/teacher-study\/\d+\/?$/.test(location.pathname)) return;
 
   document.querySelectorAll<HTMLElement>('.block.block-themed').forEach(block => {
+    if (block.closest('.modal, [role="dialog"], [aria-modal="true"]')) return;
     const tabs = block.querySelector(':scope > .block .nav-tabs');
     const header = block.querySelector(':scope > .block-header');
-    if (!header || block.querySelector(`[${marker}]`)) return;
+    const titleParts = Array.from(header?.querySelectorAll(':scope > .block-title > div') ?? [])
+      .map(part => part.textContent?.trim() ?? '');
+    const isLessonHeader = titleParts.some(part => /^Курс:/.test(part)) &&
+      titleParts.some(part => /^Урок\s/.test(part));
+    if (!header || !isLessonHeader || block.querySelector(`[${marker}]`)) return;
 
     const wrapper = createCopyButton(() => getDetailLessonText(block));
     wrapper.classList.add('kvant-detail-copy');
